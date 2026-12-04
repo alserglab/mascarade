@@ -199,7 +199,10 @@ GeomMarkShape <- ggplot2::ggproto(
 
         label <- NULL
         ghosts <- NULL
-        if (!is.null(coords$label) || !is.null(coords$description)) {
+        hasText <- function(column) {
+            !is.null(column) && !all(is.na(column))
+        }
+        if (hasText(coords$label) || hasText(coords$description)) {
             label <- first_rows
             is_ghost <- which(self$removed$PANEL == coords$PANEL[1])
             if (length(is_ghost) > 0) {
@@ -367,82 +370,122 @@ makeContent.shape_enc <- function(x) {
         return(x)
     })
     # TODO: polygons can contain NAs if they get cut by axis limits
-    mark$id <- rep(seq_along(polygons), vapply(polygons, nrow, numeric(1)))
-    polygons <- vec_rbind(!!!polygons)
-    mark$x <- unit(polygons[, 1], 'mm')
-    mark$y <- unit(polygons[, 2], 'mm')
-    if (inherits(mark, 'shape')) mark <- makeContent(mark)
-    if (!is.null(x$label)) {
-        polygons <- Map(function(x, y) list(x = x, y = y),
-                        x = split(as.numeric(mark$x), mark$id),
-                        y = split(as.numeric(mark$y), mark$id)
-        )
-        # `split()` groups by sorted id, so bind `surviving` to the same order (sort, not
-        # first-appearance) — this keeps polygons[[k]] aligned with surviving[k].
-        surviving <- sort(unique(mark$id))
-
-        # A single keep-set covers both reasons a polygon leaves the drawing:
-        #   1. ggforce's shapeGrob silently drops polygons that contract to nothing under a
-        #      negative expand (polyoffset returns empty) -- reflected in `surviving`.
-        #   2. A polygon collapsed to a point, line, or zero-area sliver (degeneratePolygon()) that the
-        #      pole / box-fit solvers cannot use. generateMask() never emits these, but a real
-        #      cluster can collapse this way after axis-limit cropping or a negative expand.
-        # Drop such clusters entirely (no outline, no label) and warn, pruning every
-        # positionally-indexed structure through the one keep-set so colours stay aligned.
-        is_degenerate <- vapply(polygons, degeneratePolygon, logical(1))
-        keep_local <- which(!is_degenerate)
-        keep_ids   <- surviving[keep_local]
-        if (any(is_degenerate)) {
-            n_bad <- sum(is_degenerate)
-            cli::cli_warn(c(
-                "!" = paste("{n_bad} cluster{?s} collapsed to a point, line, or zero-area",
-                            "shape and {cli::qty(n_bad)}{?was/were} dropped."),
-                "i" = "This usually means a cluster was cropped by the plot limits or `expand`."
-            ))
-        }
-        if (length(keep_ids) == 0) {
-            # Nothing placeable: draw only the (empty) mark, no labels.
-            return(setChildren(x, gList(pruneMark(mark, keep_ids))))
-        }
-        # Guarded so the happy path (nothing dropped) is byte-identical to today and never
-        # touches the gp-subsetting machinery.
-        if (length(keep_ids) < length(x$label)) {
-            polygons   <- polygons[keep_local]
-            x$label    <- x$label[keep_ids]
-            x$labeldim <- x$labeldim[keep_ids]
-            mark       <- pruneMark(mark, keep_ids)
-            x$con.gp   <- subset_gp(x$con.gp, keep_ids)
-        }
-        labels <- my_make_label(
-            labels = x$label, dims = x$labeldim, polygons = polygons,
-            ghosts = x$ghosts, buffer = x$buffer, con_type = x$con.type,
-            con_cap = x$con.cap, con_gp = x$con.gp, arrow = x$con.arrow,
-            simp_ratio = x$simp_ratio, hardpad = x$hardpad, softpad = x$softpad
-        )
-        setChildren(x, rlang::inject(gList(!!!c(list(mark), labels))))
-    } else {
-        setChildren(x, gList(mark))
+    # shapeGrob() returns a plain polygon grob, without these fields, when both are zero
+    expand <- if (is.null(mark$expand)) 0 else convertWidth(mark$expand, 'mm', TRUE)
+    radius <- if (is.null(mark$radius)) 0 else convertWidth(mark$radius, 'mm', TRUE)
+    pieces <- lapply(polygons, function(polygon) {
+        offsetPolygon(list(x = polygon[, 1], y = polygon[, 2]), expand, radius)
+    })
+    if (is.null(x$label)) {
+        return(setChildren(x, gList(drawnMarkGrob(mark, pieces, seq_along(pieces)))))
     }
+    # A negative expand can split a polygon at a thin neck: every piece is drawn, but label
+    # placement needs one ring per polygon, so it uses the largest piece.
+    surviving <- which(lengths(pieces) > 0)
+    polygons <- lapply(pieces[surviving], largestRing)
+
+    # A single keep-set covers both reasons a polygon leaves the drawing:
+    #   1. It contracts to nothing under a negative expand (no pieces) -- reflected in
+    #      `surviving`.
+    #   2. A polygon collapsed to a point, line, or zero-area sliver (degeneratePolygon()) that
+    #      the pole / box-fit solvers cannot use. generateMask() never emits these, but a real
+    #      cluster can collapse this way after axis-limit cropping or a negative expand.
+    # Drop such clusters entirely (no outline, no label) and warn, pruning every
+    # positionally-indexed structure through the one keep-set so colours stay aligned.
+    is_degenerate <- vapply(polygons, degeneratePolygon, logical(1))
+    keep_local <- which(!is_degenerate)
+    keep_ids   <- surviving[keep_local]
+    if (any(is_degenerate)) {
+        n_bad <- sum(is_degenerate)
+        cli::cli_warn(c(
+            "!" = paste("{n_bad} cluster{?s} collapsed to a point, line, or zero-area",
+                        "shape and {cli::qty(n_bad)}{?was/were} dropped."),
+            "i" = "This usually means a cluster was cropped by the plot limits or `expand`."
+        ))
+    }
+    mark <- drawnMarkGrob(mark, pieces, keep_ids)
+    if (length(keep_ids) == 0) {
+        # Nothing placeable: draw only the (empty) mark, no labels.
+        return(setChildren(x, gList(mark)))
+    }
+    if (length(keep_ids) < length(x$label)) {
+        polygons   <- polygons[keep_local]
+        x$label    <- x$label[keep_ids]
+        x$labeldim <- x$labeldim[keep_ids]
+        x$con.gp   <- subset_gp(x$con.gp, keep_ids)
+    }
+    labels <- my_make_label(
+        labels = x$label, dims = x$labeldim, polygons = polygons,
+        ghosts = x$ghosts, buffer = x$buffer, con_type = x$con.type,
+        con_cap = x$con.cap, con_gp = x$con.gp, arrow = x$con.arrow,
+        simp_ratio = x$simp_ratio, hardpad = x$hardpad, softpad = x$softpad
+    )
+    setChildren(x, rlang::inject(gList(!!!c(list(mark), labels))))
 }
 
-#' Restrict a drawn mark grob to a set of polygon ids
+#' Expand or contract a polygon, keeping every resulting piece
 #'
-#' Drops the vertices of every polygon not in `keep_ids` and subsets the per-polygon graphical
-#' parameters to match. `mark$gp` is indexed by original polygon id and grid recycles it per
-#' group in appearance order, so `gp[keep_ids]` stays aligned with the surviving ids without
-#' renumbering them (mirroring the existing `mark$gp[surviving]` colour fix).
+#' Applies the same offsets as ggforce's `shapeGrob()` (a mitred `expand - radius`, then a
+#' rounded `radius`), but returns all pieces: ggforce keeps only the first one, so a polygon
+#' split at a thin neck by a negative expand could lose most of its outline.
 #'
-#' @param mark The expanded mark grob, carrying vertex `x`, `y`, per-vertex `id`, and per-polygon
-#'   `gp`.
-#' @param keep_ids Sorted polygon ids to keep.
-#' @return `mark` with non-kept polygons removed.
+#' @param polygon A polygon (`list(x, y)`) in mm.
+#' @param expand,radius Offset distance and corner radius in mm.
+#' @return A list of rings (`list(x, y)`); empty if the polygon contracts to nothing. A polygon
+#'   with fewer than three vertices is returned unchanged.
 #' @keywords internal
 #' @noRd
-pruneMark <- function(mark, keep_ids) {
-    keep_row <- mark$id %in% keep_ids
-    mark$x  <- mark$x[keep_row]
-    mark$y  <- mark$y[keep_row]
-    mark$id <- mark$id[keep_row]
-    mark$gp <- mark$gp[keep_ids]
-    mark
+offsetPolygon <- function(polygon, expand, radius) {
+    if (length(polygon$x) < 3) {
+        return(list(polygon))
+    }
+    pieces <- list(polygon)
+    if (expand != radius) {
+        pieces <- polyoffset(pieces, delta = expand - radius, jointype = "miter",
+                             miterlim = 10)
+    }
+    if (radius != 0 && length(pieces) > 0) {
+        pieces <- polyoffset(pieces, delta = radius, jointype = "round")
+    }
+    pieces
+}
+
+#' The ring with the largest area
+#'
+#' @param rings A non-empty list of rings (`list(x, y)`).
+#' @return The ring with the largest absolute area.
+#' @keywords internal
+#' @noRd
+largestRing <- function(rings) {
+    rings[[which.max(vapply(rings, polygonArea, numeric(1)))]]
+}
+
+#' Polygon grob drawing every piece of the kept polygons
+#'
+#' Each piece is drawn as its own polygon, with the graphical parameters of the polygon it came
+#' from.
+#'
+#' @param mark The mark grob, whose per-polygon `gp`, `name` and `vp` are reused.
+#' @param pieces Per polygon, a list of rings (`list(x, y)`) in mm.
+#' @param keep_ids Indices of the polygons to draw.
+#' @return A `grid::polygonGrob()`.
+#' @keywords internal
+#' @noRd
+drawnMarkGrob <- function(mark, pieces, keep_ids) {
+    keptPieces <- pieces[keep_ids]
+    pieceOwner <- rep(keep_ids, lengths(keptPieces))
+    rings <- unlist(keptPieces, recursive = FALSE)
+    if (length(rings) == 0) {
+        return(nullGrob(name = mark$name, vp = mark$vp))
+    }
+    ringLengths <- vapply(rings, function(ring) length(ring$x), integer(1))
+    grid::polygonGrob(
+        x = unlist(lapply(rings, `[[`, "x")),
+        y = unlist(lapply(rings, `[[`, "y")),
+        id = rep(seq_along(rings), ringLengths),
+        default.units = "mm",
+        gp = subset_gp(mark$gp, pieceOwner),
+        name = mark$name,
+        vp = mark$vp
+    )
 }
