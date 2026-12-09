@@ -4,8 +4,8 @@ library(ggplot2)
 # `exampleMask()`) rather than re-running `generateMask()`.
 
 get_layer_colors <- function(res) {
-    # The geom layer is the second element (first is coord_cartesian).
-    res[[2]]$aes_params$colour
+    # The mask layer is the third element (after geom_blank and coord_cartesian).
+    res[[3]]$aes_params$colour
 }
 
 
@@ -185,7 +185,7 @@ make_two_part_mask_table <- function() {
 test_that("label.largest=TRUE sets non-first-part labels to NA", {
     mt  <- make_two_part_mask_table()
     res <- fancyMask(mt, cols = "black", label = TRUE, label.largest = TRUE)
-    layer_data <- res[[2]]$data
+    layer_data <- res[[3]]$data
     expect_true(all(is.na(layer_data$.label_display[layer_data$part == "A#2"])))
     expect_false(any(is.na(layer_data$.label_display[layer_data$part == "A#1"])))
     expect_false(any(is.na(layer_data$.label_display[layer_data$part == "B#1"])))
@@ -194,14 +194,14 @@ test_that("label.largest=TRUE sets non-first-part labels to NA", {
 test_that("label.largest=FALSE labels all parts", {
     mt  <- make_two_part_mask_table()
     res <- fancyMask(mt, cols = "black", label = TRUE, label.largest = FALSE)
-    layer_data <- res[[2]]$data
+    layer_data <- res[[3]]$data
     expect_false(any(is.na(layer_data$.label_display)))
 })
 
 test_that("label.largest=TRUE works with cols='inherit'", {
     mt  <- make_two_part_mask_table()
     res <- fancyMask(mt, cols = "inherit", label = TRUE, label.largest = TRUE)
-    layer_data <- res[[2]]$data
+    layer_data <- res[[3]]$data
     expect_true(all(is.na(layer_data$.label_display[layer_data$part == "A#2"])))
     expect_false(any(is.na(layer_data$.label_display[layer_data$part == "A#1"])))
 })
@@ -251,7 +251,7 @@ test_that("cols='inherit' border colors match point colors when factor has unuse
 
     pb           <- ggplot_build(p)
     pt_colours   <- pb$data[[1]]$colour
-    mask_colours <- pb$data[[2]]$colour
+    mask_colours <- pb$data[[length(p$layers)]]$colour
 
     cluster_char <- as.character(clusters_with_ghosts)
     for (cl in unique(as.character(mt$cluster))) {
@@ -313,4 +313,20 @@ test_that("cols='inherit' mask colours are identical regardless of scale_color_*
     b2_colours <- ggplot_build(p2)$data[[mask_idx]]$colour
 
     expect_equal(b1_colours, b2_colours)
+})
+
+test_that("plot limits cover points outside a partial mask (#13)", {
+    data("exampleMascarade")
+    mt <- exampleMask()
+    plotData <- as.data.frame(exampleMascarade$dims)
+    p <- ggplot(plotData, aes(x = UMAP_1, y = UMAP_2)) +
+        geom_point() +
+        fancyMask(mt[mt$cluster == "NK", ], cols = "black", label = FALSE)
+    panelParams <- ggplot_build(p)$layout$panel_params[[1]]
+
+    covers <- function(limits, values) {
+        limits[1] <= min(values) && limits[2] >= max(values)
+    }
+    expect_true(covers(panelParams$x.range, plotData$UMAP_1))
+    expect_true(covers(panelParams$y.range, plotData$UMAP_2))
 })
