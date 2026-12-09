@@ -330,3 +330,13 @@ test_that("plot limits cover points outside a partial mask (#13)", {
     expect_true(covers(panelParams$x.range, plotData$UMAP_1))
     expect_true(covers(panelParams$y.range, plotData$UMAP_2))
 })
+
+test_that("fancyMask draws the whole outline of a cluster split by the shape expand", {
+    shapes <- dumbbellShapes()
+    maskTable <- data.frame(x = shapes$x, y = shapes$y,
+                            cluster = factor(shapes$group),
+                            part = paste0(shapes$group, "#1"),
+                            group = paste0(shapes$group, "#1"))
+    p <- ggplot() + fancyMask(maskTable, cols = "black")
+    expect_gt(dumbbellHeightRatio(drawnMarkRings(p)), 2.5) # data heights are 6 vs 2
+})

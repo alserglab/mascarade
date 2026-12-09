@@ -303,7 +303,7 @@ buildFancyMaskLayers <- function(maskTable, ratio, limits.expand, linewidth,
                                      con.type = con.type,
                                      con.colour = "inherit")
         } else {
-            shapes <- geom_shape(data = maskTable,
+            shapes <- geom_mark_shape(data = maskTable,
                                  fill = NA,
                                  x = maskTable[[xvar]],
                                  y = maskTable[[yvar]],
@@ -350,7 +350,7 @@ buildFancyMaskLayers <- function(maskTable, ratio, limits.expand, linewidth,
                                  con.type = con.type,
                                  con.colour = "inherit")
     } else {
-        shapes <- geom_shape(data=maskTable,
+        shapes <- geom_mark_shape(data=maskTable,
                              fill = NA,
                              x=maskTable[[xvar]],
                              y=maskTable[[yvar]],
