@@ -217,8 +217,8 @@ sessionInfo()
     ## [1] stats     graphics  grDevices utils     datasets  methods   base     
     ## 
     ## other attached packages:
-    ## [1] colorrepel_0.5.2     ggplot2_4.0.5        data.table_1.18.6.1 
-    ## [4] mascarade_0.4.3.9000
+    ## [1] colorrepel_0.5.2    ggplot2_4.0.5       data.table_1.18.6.1
+    ## [4] mascarade_0.4.4    
     ## 
     ## loaded via a namespace (and not attached):
     ##  [1] dqrng_0.4.1            sass_0.5.0             generics_0.1.4        

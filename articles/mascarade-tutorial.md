@@ -414,9 +414,9 @@ sessionInfo()
     ## [1] stats     graphics  grDevices utils     datasets  methods   base     
     ## 
     ## other attached packages:
-    ## [1] Seurat_6.0.1         SeuratObject_5.4.0   sp_2.2-4            
-    ## [4] ggforce_0.6.0        ggplot2_4.0.5        data.table_1.18.6.1 
-    ## [7] mascarade_0.4.3.9000
+    ## [1] Seurat_6.0.1        SeuratObject_5.4.0  sp_2.2-4           
+    ## [4] ggforce_0.6.0       ggplot2_4.0.5       data.table_1.18.6.1
+    ## [7] mascarade_0.4.4    
     ## 
     ## loaded via a namespace (and not attached):
     ##   [1] deldir_2.0-4           pbapply_1.7-5          gridExtra_2.3.1       
