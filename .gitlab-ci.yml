@@ -1,0 +1,41 @@
+# Quick R CMD check on the current R release, for merge requests. The full matrix of
+# operating systems and R versions runs in .github/workflows/R-CMD-check.yaml.
+
+stages:
+  - check
+
+r-cmd-check:
+  stage: check
+  image: rocker/r-ver:latest
+  variables:
+    R_KEEP_PKG_SOURCE: "yes"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends pandoc qpdf ghostscript
+    - |
+      Rscript -e '
+        install.packages("pak", repos = sprintf(
+          "https://r-lib.github.io/p/pak/stable/%s/%s/%s",
+          .Platform$pkgType, R.Version()$os, R.Version()$arch
+        ))
+        pak::local_install_dev_deps(dependencies = TRUE)
+        pak::pkg_install("rcmdcheck")
+      '
+  script:
+    - |
+      Rscript -e '
+        rcmdcheck::rcmdcheck(
+          args = c("--no-manual", "--as-cran"),
+          build_args = c("--no-manual", "--compact-vignettes=gs+qpdf"),
+          error_on = "warning",
+          check_dir = "check"
+        )
+      '
+  artifacts:
+    when: always
+    paths:
+      - check/
+    expire_in: 1 week
