@@ -178,3 +178,14 @@ test_that("geom_mark_shape works with various simp_ratio values", {
         expect_no_error(ggsave(p, file=pf, width=5, height=4))
     }
 })
+
+test_that("a polygon cut by scale limits is drawn from its remaining vertices", {
+    angles <- seq(0, 2 * pi, length.out = 13)[-13]
+    circle <- data.frame(x = cos(angles), y = sin(angles), group = "A", label = "A")
+    p <- ggplot(circle, aes(x = x, y = y, group = group, label = label)) +
+        geom_mark_shape() +
+        xlim(-0.5, 1)
+
+    expect_warning(rings <- drawnMarkRings(p), "Removed")
+    expect_length(rings, 1)
+})
