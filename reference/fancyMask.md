@@ -1,8 +1,9 @@
 # Generate ggplot2 layers for a labeled cluster mask
 
 Convenience helper that returns a list of ggplot2 components that draws
-polygon-like outlines and places cluster labels. The plotting limits are
-expanded (via `limits.expand`) to provide extra room for labels.
+polygon-like outlines and places cluster labels. The plotting limits
+cover the mask, expanded (via `limits.expand`) to provide extra room for
+labels, as well as all other data in the plot.
 
 ## Usage
 
@@ -46,9 +47,9 @@ fancyMask(
 
 - limits.expand:
 
-  Numeric scalar giving the fraction of the x/y range to expand on both
-  sides when setting plot limits. Default is `0.1` with labels and 0.05
-  with no labels.
+  Fraction of the mask's x/y range to expand it by on both sides when
+  setting plot limits: a scalar for both axes or a length-2 vector
+  `c(x, y)`. Default is `0.1` with labels and 0.05 with no labels.
 
 - linewidth:
 
@@ -175,8 +176,9 @@ fancyMask(
 
 ## Value
 
-A list of ggplot2 components suitable for adding to a plot with `+`,
-containing a
+A list of ggplot2 components suitable for adding to a plot with `+`: a
+[`ggplot2::geom_blank()`](https://ggplot2.tidyverse.org/reference/geom_blank.html)
+layer reserving room for the expanded mask, a
 [`ggplot2::coord_cartesian()`](https://ggplot2.tidyverse.org/reference/coord_cartesian.html)
 specification and a
 [`geom_mark_shape()`](https://alserglab.github.io/mascarade/reference/geom_mark_shape.md)

@@ -2,6 +2,10 @@
 
 ## mascarade 0.4.0
 
+- [`fancyMask()`](https://alserglab.github.io/mascarade/reference/fancyMask.md)
+  plot limits now cover all plotted data, not only the mask, so masking
+  a subset of clusters no longer clips the remaining points
+  ([\#13](https://github.com/alserglab/mascarade/issues/13)).
 - Brand new label placement algorithm.
 - [`geom_mark_shape()`](https://alserglab.github.io/mascarade/reference/geom_mark_shape.md)
   `label.minwidth` now defaults to `0` (shrink-to-fit labels).

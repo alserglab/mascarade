@@ -68,11 +68,13 @@ if (require("Seurat")) {
 #> Loading required package: SeuratObject
 #> Loading required package: sp
 #> ‘SeuratObject’ was built under R 4.6.0 but the current version is
-#> 4.6.1; it is recomended that you reinstall ‘SeuratObject’ as the ABI
+#> 4.6.2; it is recomended that you reinstall ‘SeuratObject’ as the ABI
 #> for R may have changed
 #> 
 #> Attaching package: ‘SeuratObject’
 #> The following objects are masked from ‘package:base’:
 #> 
 #>     intersect, t
+#> v6.0 adds significant improvements in speed and efficiency, particularly for large datasets.
+#> For more information, see https://satijalab.org/seurat/articles/announcements.
 ```
