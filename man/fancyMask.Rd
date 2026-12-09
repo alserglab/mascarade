@@ -33,8 +33,9 @@ passed to \code{geom_mark_shape()}).}
 \item{ratio}{Optional aspect ratio passed to \code{ggplot2::coord_cartesian()}.
 Use \code{1} for equal scaling. Default is \code{NULL} (no fixed ratio).}
 
-\item{limits.expand}{Numeric scalar giving the fraction of the x/y range to
-expand on both sides when setting plot limits. Default is \code{0.1} with labels and 0.05 with no labels.}
+\item{limits.expand}{Fraction of the mask's x/y range to expand it by on
+both sides when setting plot limits: a scalar for both axes or a length-2
+vector \code{c(x, y)}. Default is \code{0.1} with labels and 0.05 with no labels.}
 
 \item{linewidth}{Line width passed to \code{geom_mark_shape()} for the
 outline. Default is \code{1}.}
@@ -108,16 +109,16 @@ cluster. Larger values simplify more; set to \code{0} to disable. Default \code{
 \code{"line"}, \code{"box"}, or \code{"none"} (see the \code{geom_mark_shape()} Details). Default \code{"ledge"}.}
 }
 \value{
-A list of ggplot2 components suitable for adding to a plot with \code{+},
-containing a \code{ggplot2::coord_cartesian()} specification and a
-\code{geom_mark_shape()} layer.
+A list of ggplot2 components suitable for adding to a plot with \code{+}:
+a \code{ggplot2::geom_blank()} layer reserving room for the expanded mask, a
+\code{ggplot2::coord_cartesian()} specification and a \code{geom_mark_shape()} layer.
 }
 \description{
 Convenience helper that returns a list of ggplot2 components
 that draws polygon-like outlines and
 places cluster labels.
-The plotting limits are expanded (via \code{limits.expand}) to provide
-extra room for labels.
+The plotting limits cover the mask, expanded (via \code{limits.expand}) to
+provide extra room for labels, as well as all other data in the plot.
 }
 \details{
 The first two columns of \code{maskTable} are used as x/y coordinates. Cluster

@@ -1,4 +1,5 @@
 # mascarade 0.4.0
+* `fancyMask()` plot limits now cover all plotted data, not only the mask, so masking a subset of clusters no longer clips the remaining points (#13).
 * Brand new label placement algorithm.
 * `geom_mark_shape()` `label.minwidth` now defaults to `0` (shrink-to-fit labels).
 

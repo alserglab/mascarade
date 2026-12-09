@@ -3,8 +3,8 @@
 #' Convenience helper that returns a list of ggplot2 components
 #' that draws polygon-like outlines and
 #' places cluster labels.
-#' The plotting limits are expanded (via `limits.expand`) to provide
-#' extra room for labels.
+#' The plotting limits cover the mask, expanded (via `limits.expand`) to
+#' provide extra room for labels, as well as all other data in the plot.
 #'
 #' @param maskTable A data.frame of mask coordinates. The first two
 #'   columns are interpreted as x/y coordinates (in that order). Must contain
@@ -12,8 +12,9 @@
 #'   passed to `geom_mark_shape()`).
 #' @param ratio Optional aspect ratio passed to `ggplot2::coord_cartesian()`.
 #'   Use `1` for equal scaling. Default is `NULL` (no fixed ratio).
-#' @param limits.expand Numeric scalar giving the fraction of the x/y range to
-#'   expand on both sides when setting plot limits. Default is `0.1` with labels and 0.05 with no labels.
+#' @param limits.expand Fraction of the mask's x/y range to expand it by on
+#'   both sides when setting plot limits: a scalar for both axes or a length-2
+#'   vector `c(x, y)`. Default is `0.1` with labels and 0.05 with no labels.
 #' @param linewidth Line width passed to `geom_mark_shape()` for the
 #'   outline. Default is `1`.
 #' @param shape.expand Expansion or contraction applied to the marked shapes,
@@ -72,9 +73,9 @@
 #' @param con.type Leader / label-mark style passed to `geom_mark_shape()`: one of `"ledge"`,
 #'   `"line"`, `"box"`, or `"none"` (see the `geom_mark_shape()` Details). Default `"ledge"`.
 #'
-#' @return A list of ggplot2 components suitable for adding to a plot with `+`,
-#'   containing a `ggplot2::coord_cartesian()` specification and a
-#'   `geom_mark_shape()` layer.
+#' @return A list of ggplot2 components suitable for adding to a plot with `+`:
+#'   a `ggplot2::geom_blank()` layer reserving room for the expanded mask, a
+#'   `ggplot2::coord_cartesian()` specification and a `geom_mark_shape()` layer.
 #'
 #' @details
 #' The first two columns of `maskTable` are used as x/y coordinates. Cluster
@@ -98,7 +99,7 @@
 #' @export
 #' @importFrom rlang .data
 #' @importFrom stats setNames
-#' @importFrom ggplot2 aes coord_cartesian
+#' @importFrom ggplot2 aes coord_cartesian geom_blank
 fancyMask <- function(maskTable,
                       ratio=NULL,
                       limits.expand = ifelse(label, 0.1, 0.05),
@@ -257,6 +258,11 @@ buildFancyMaskLayers <- function(maskTable, ratio, limits.expand, linewidth,
     xyRanges <- apply(maskTable[, 1:2], 2, range)
     xyWidths <- apply(xyRanges, 2, diff)
     xyRanges <- xyRanges + c(-1, 1)  %*% t(xyWidths * limits.expand)
+    # Adds the expanded mask box to the plot's limits rather than fixing them, so
+    # points outside a partial mask stay visible (#13).
+    maskRoom <- geom_blank(data = data.frame(x = xyRanges[, 1], y = xyRanges[, 2]),
+                           aes(x = .data$x, y = .data$y),
+                           inherit.aes = FALSE)
 
     if (label) {
         # When label.largest=TRUE, only label the first part per cluster
@@ -309,10 +315,8 @@ buildFancyMaskLayers <- function(maskTable, ratio, limits.expand, linewidth,
         }
 
         return(list(
-            coord_cartesian(xlim = xyRanges[, 1],
-                            ylim = xyRanges[, 2],
-                            ratio = ratio,
-                            expand = FALSE),
+            maskRoom,
+            coord_cartesian(ratio = ratio, expand = FALSE),
             shapes
         ))
     }
@@ -357,10 +361,8 @@ buildFancyMaskLayers <- function(maskTable, ratio, limits.expand, linewidth,
     }
 
     list(
-        coord_cartesian(xlim=xyRanges[,1],
-                        ylim=xyRanges[,2],
-                        ratio=ratio,
-                        expand=FALSE), # already expanded
+        maskRoom,
+        coord_cartesian(ratio = ratio, expand = FALSE), # already expanded
         shapes
     )
 }
